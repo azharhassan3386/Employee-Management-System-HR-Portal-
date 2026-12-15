@@ -1,0 +1,41 @@
+emp_id,leave_type,start_date,end_date,days,reason,status
+EMP053,Annual Leave,2026-10-22,2026-10-23,2,Vacation,Approved
+EMP050,Sick Leave,2026-12-12,2026-12-14,3,Fever,Pending
+EMP039,Annual Leave,2026-09-01,2026-09-01,1,Wedding in family,Pending
+EMP060,Sick Leave,2026-09-25,2026-09-27,3,Flu,Approved
+EMP019,Sick Leave,2026-10-18,2026-10-20,3,Flu,Pending
+EMP007,Casual Leave,2026-12-19,2026-12-21,3,Family function,Pending
+EMP032,Casual Leave,2026-09-16,2026-09-16,1,Family function,Approved
+EMP004,Annual Leave,2026-09-03,2026-09-07,5,Wedding in family,Pending
+EMP039,Sick Leave,2026-12-11,2026-12-12,2,Fever,Pending
+EMP059,Casual Leave,2026-11-18,2026-11-22,5,Out of station,Approved
+EMP046,Casual Leave,2026-12-04,2026-12-04,1,Out of station,Approved
+EMP024,Casual Leave,2026-11-18,2026-11-22,5,Personal work,Pending
+EMP004,Sick Leave,2026-12-05,2026-12-07,3,Fever,Approved
+EMP014,Sick Leave,2026-09-13,2026-09-13,1,Flu,Pending
+EMP014,Annual Leave,2026-11-04,2026-11-06,3,Vacation,Rejected
+EMP058,Annual Leave,2026-09-25,2026-09-27,3,Wedding in family,Pending
+EMP036,Sick Leave,2026-12-01,2026-12-05,5,Doctor appointment,Approved
+EMP031,Annual Leave,2026-12-17,2026-12-17,1,Vacation,Pending
+EMP010,Sick Leave,2026-12-22,2026-12-26,5,Doctor appointment,Pending
+EMP036,Casual Leave,2026-12-20,2026-12-20,1,Personal work,Approved
+EMP024,Casual Leave,2026-12-05,2026-12-05,1,Personal work,Pending
+EMP051,Annual Leave,2026-11-23,2026-11-27,5,Wedding in family,Pending
+EMP039,Annual Leave,2026-10-07,2026-10-07,1,Wedding in family,Pending
+EMP047,Sick Leave,2026-10-17,2026-10-21,5,Doctor appointment,Pending
+EMP049,Sick Leave,2026-11-18,2026-11-20,3,Doctor appointment,Approved
+EMP046,Annual Leave,2026-12-22,2026-12-26,5,Wedding in family,Pending
+EMP031,Sick Leave,2026-09-01,2026-09-03,3,Fever,Approved
+EMP005,Sick Leave,2026-11-25,2026-11-25,1,Flu,Pending
+EMP011,Sick Leave,2026-11-07,2026-11-11,5,Fever,Approved
+EMP032,Sick Leave,2026-10-24,2026-10-28,5,Flu,Approved
+EMP055,Annual Leave,2026-11-23,2026-11-23,1,Wedding in family,Approved
+EMP055,Annual Leave,2026-11-18,2026-11-18,1,Vacation,Pending
+EMP014,Annual Leave,2026-12-08,2026-12-09,2,Vacation,Pending
+EMP014,Casual Leave,2026-12-06,2026-12-06,1,Family function,Rejected
+EMP051,Annual Leave,2026-09-13,2026-09-13,1,Wedding in family,Approved
+EMP018,Sick Leave,2026-10-19,2026-10-20,2,Fever,Approved
+EMP049,Sick Leave,2026-09-05,2026-09-06,2,Doctor appointment,Approved
+EMP044,Annual Leave,2026-11-16,2026-11-20,5,Wedding in family,Approved
+EMP049,Casual Leave,2026-10-06,2026-10-10,5,Family function,Pending
+EMP012,Casual Leave,2026-12-03,2026-12-04,2,Family function,Pending

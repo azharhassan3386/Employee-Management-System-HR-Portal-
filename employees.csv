@@ -1,0 +1,61 @@
+emp_id,name,gender,dept_id,designation,phone,email,city,joining_date,salary_pkr,status
+EMP001,Ahmed Abbasi,Male,5,Operations Manager,0301-8078673,ahmed.abbasi@abcglobal.com.pk,Bahawalpur,2025-08-09,145500,Inactive
+EMP002,Rizwan Rana,Male,2,IT Manager,0303-8536477,rizwan.rana@abcglobal.com.pk,Faisalabad,2022-01-18,188500,Active
+EMP003,Salman Raza,Male,6,Support Agent,0303-6647119,salman.raza@abcglobal.com.pk,Bahawalpur,2025-01-04,44500,Active
+EMP004,Mehwish Rana,Female,2,Web Developer,0301-7350753,mehwish.rana@abcglobal.com.pk,Bahawalpur,2021-08-08,99500,Active
+EMP005,Anam Qureshi,Female,6,Support Lead,0311-2338687,anam.qureshi@abcglobal.com.pk,Lahore,2024-03-13,79000,Active
+EMP006,Noor Awan,Female,4,Sales Manager,0311-2197935,noor.awan@abcglobal.com.pk,Faisalabad,2024-05-27,150500,Active
+EMP007,Hamza Hussain,Male,4,Sales Executive,0321-1938483,hamza.hussain@abcglobal.com.pk,Lahore,2024-04-16,68500,Active
+EMP008,Farah Abbasi,Female,6,Support Lead,0303-9375710,farah.abbasi@abcglobal.com.pk,Rahim Yar Khan,2023-03-24,82000,Active
+EMP009,Maryam Abbasi,Female,5,Operations Manager,0331-7700828,maryam.abbasi@abcglobal.com.pk,Multan,2023-10-22,146500,Active
+EMP010,Sana Malik,Female,2,IT Manager,0331-2065818,sana.malik@abcglobal.com.pk,Rahim Yar Khan,2024-12-16,171500,Active
+EMP011,Laiba Khan,Female,4,Marketing Officer,0321-2871534,laiba.khan@abcglobal.com.pk,Multan,2023-10-06,78000,Active
+EMP012,Umar Abbasi,Male,4,Marketing Officer,0301-6007072,umar.abbasi@abcglobal.com.pk,Sahiwal,2021-01-22,78500,Active
+EMP013,Waqas Raza,Male,2,Data Analyst,0321-9197443,waqas.raza@abcglobal.com.pk,Bahawalpur,2026-09-30,108000,Active
+EMP014,Nimra Malik,Female,3,Finance Manager,0301-9153566,nimra.malik@abcglobal.com.pk,Bahawalpur,2025-11-14,179500,Active
+EMP015,Bilal Iqbal,Male,4,Marketing Officer,0303-4374754,bilal.iqbal@abcglobal.com.pk,Sahiwal,2022-01-03,68500,Active
+EMP016,Noor Akhtar,Female,5,Supervisor,0301-6672134,noor.akhtar@abcglobal.com.pk,Bahawalpur,2024-03-26,61500,Active
+EMP017,Ahmed Chaudhry,Male,2,IT Manager,0321-2188789,ahmed.chaudhry@abcglobal.com.pk,Faisalabad,2026-05-27,175000,Active
+EMP018,Iqra Nawaz,Female,5,Operations Manager,0303-8935169,iqra.nawaz@abcglobal.com.pk,Rahim Yar Khan,2021-06-14,162500,Active
+EMP019,Mehwish Javed,Female,2,Network Admin,0301-2016911,mehwish.javed@abcglobal.com.pk,Rahim Yar Khan,2026-02-23,87000,Active
+EMP020,Faisal Qureshi,Male,6,Support Lead,0331-4078418,faisal.qureshi@abcglobal.com.pk,Multan,2025-03-07,88500,Active
+EMP021,Naveed Nawaz,Male,6,Support Lead,0301-4965789,naveed.nawaz@abcglobal.com.pk,Lahore,2026-08-03,79000,Active
+EMP022,Shahid Malik,Male,4,Sales Manager,0311-8633773,shahid.malik@abcglobal.com.pk,Multan,2022-05-17,151000,Active
+EMP023,Maryam Qureshi,Female,6,Support Agent,0300-6261415,maryam.qureshi@abcglobal.com.pk,Bahawalpur,2026-02-05,43500,Inactive
+EMP024,Ali Akhtar,Male,4,Sales Manager,0301-4946066,ali.akhtar@abcglobal.com.pk,Rahim Yar Khan,2025-12-26,167000,Active
+EMP025,Junaid Rana,Male,7,Admin Manager,0321-5374922,junaid.rana@abcglobal.com.pk,Lahore,2022-01-19,116500,Active
+EMP026,Imran Bhatti,Male,3,Finance Manager,0345-6304573,imran.bhatti@abcglobal.com.pk,Bahawalpur,2023-05-23,171500,Inactive
+EMP027,Hassan Nawaz,Male,5,Operations Manager,0321-2154126,hassan.nawaz@abcglobal.com.pk,Lahore,2025-04-08,155000,Active
+EMP028,Laiba Mirza,Female,2,Data Analyst,0311-2737893,laiba.mirza@abcglobal.com.pk,Lahore,2026-08-31,108500,Active
+EMP029,Umar Nawaz,Male,7,Admin Manager,0321-4415796,umar.nawaz@abcglobal.com.pk,Sahiwal,2024-05-23,108000,Active
+EMP030,Saba Malik,Female,3,Finance Manager,0300-1059486,saba.malik@abcglobal.com.pk,Multan,2023-08-26,170500,Active
+EMP031,Zainab Hussain,Female,5,Coordinator,0301-2262382,zainab.hussain@abcglobal.com.pk,Sahiwal,2026-08-24,59500,Active
+EMP032,Waqas Ansari,Male,4,Marketing Officer,0300-6171716,waqas.ansari@abcglobal.com.pk,Multan,2025-04-28,68500,Active
+EMP033,Waqas Qureshi,Male,6,Support Lead,0331-3592974,waqas.qureshi@abcglobal.com.pk,Lahore,2022-10-15,91000,Active
+EMP034,Tariq Khan,Male,6,Support Lead,0331-5163555,tariq.khan@abcglobal.com.pk,Multan,2023-01-11,92500,Active
+EMP035,Adnan Siddiqui,Male,6,Support Lead,0321-6120253,adnan.siddiqui@abcglobal.com.pk,Lahore,2021-08-04,94000,Active
+EMP036,Shahid Gill,Male,5,Supervisor,0321-9546409,shahid.gill@abcglobal.com.pk,Rahim Yar Khan,2023-08-16,72500,Active
+EMP037,Ayesha Sheikh,Female,6,Support Agent,0300-2818692,ayesha.sheikh@abcglobal.com.pk,Faisalabad,2023-10-11,43000,Active
+EMP038,Sidra Rana,Female,6,Support Lead,0311-1744682,sidra.rana@abcglobal.com.pk,Sahiwal,2024-08-15,85500,Active
+EMP039,Waqas Javed,Male,4,Sales Manager,0321-3090865,waqas.javed@abcglobal.com.pk,Sahiwal,2023-01-19,170500,Active
+EMP040,Sidra Gill,Female,4,Sales Executive,0303-8053918,sidra.gill@abcglobal.com.pk,Sahiwal,2025-04-29,75500,Active
+EMP041,Fahad Ansari,Male,5,Supervisor,0311-5813613,fahad.ansari@abcglobal.com.pk,Lahore,2026-10-01,65500,Active
+EMP042,Noor Hussain,Female,5,Supervisor,0345-3846949,noor.hussain@abcglobal.com.pk,Sahiwal,2021-01-08,69500,Active
+EMP043,Sana Siddiqui,Female,4,Marketing Officer,0302-1409790,sana.siddiqui@abcglobal.com.pk,Bahawalpur,2024-07-09,71000,Active
+EMP044,Naveed Javed,Male,4,Marketing Officer,0345-7705062,naveed.javed@abcglobal.com.pk,Lahore,2022-06-13,75500,Active
+EMP045,Salman Sheikh,Male,6,Support Agent,0345-1842524,salman.sheikh@abcglobal.com.pk,Faisalabad,2020-12-11,43500,Active
+EMP046,Naveed Butt,Male,6,Support Agent,0345-9468772,naveed.butt@abcglobal.com.pk,Rahim Yar Khan,2023-03-13,48000,Active
+EMP047,Zainab Iqbal,Female,4,Sales Executive,0311-9745959,zainab.iqbal@abcglobal.com.pk,Rahim Yar Khan,2023-12-25,68500,Active
+EMP048,Sana Mirza,Female,3,Finance Manager,0301-3321531,sana.mirza@abcglobal.com.pk,Lahore,2023-03-03,157000,Active
+EMP049,Talha Qureshi,Male,6,Support Lead,0345-7975534,talha.qureshi@abcglobal.com.pk,Bahawalpur,2023-01-16,86000,Active
+EMP050,Anam Khan,Female,4,Marketing Officer,0321-6009888,anam.khan@abcglobal.com.pk,Rahim Yar Khan,2026-09-08,72500,Active
+EMP051,Laiba Nawaz,Female,6,Support Lead,0331-9147720,laiba.nawaz@abcglobal.com.pk,Bahawalpur,2023-09-11,87500,Active
+EMP052,Maryam Rana,Female,5,Coordinator,0300-2408404,maryam.rana@abcglobal.com.pk,Sahiwal,2022-05-03,50500,Active
+EMP053,Zainab Malik,Female,6,Support Agent,0345-6483562,zainab.malik@abcglobal.com.pk,Multan,2024-05-19,45000,Active
+EMP054,Sidra Abbasi,Female,4,Sales Manager,0321-4761823,sidra.abbasi@abcglobal.com.pk,Sahiwal,2026-03-03,154000,Inactive
+EMP055,Salman Khan,Male,5,Operations Manager,0302-5002120,salman.khan@abcglobal.com.pk,Lahore,2026-07-11,144500,Active
+EMP056,Naveed Abbasi,Male,2,Web Developer,0302-6218367,naveed.abbasi@abcglobal.com.pk,Bahawalpur,2025-06-20,86000,Active
+EMP057,Anam Bhatti,Female,7,Office Assistant,0301-5074336,anam.bhatti@abcglobal.com.pk,Bahawalpur,2024-07-12,43000,Active
+EMP058,Junaid Malik,Male,3,Accountant,0301-9488613,junaid.malik@abcglobal.com.pk,Sahiwal,2022-08-07,78000,Active
+EMP059,Bushra Sheikh,Female,6,Support Agent,0302-8306261,bushra.sheikh@abcglobal.com.pk,Lahore,2021-08-06,51000,Active
+EMP060,Hira Nawaz,Female,5,Supervisor,0321-5118725,hira.nawaz@abcglobal.com.pk,Bahawalpur,2023-09-29,66500,Active
