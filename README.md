@@ -1,4 +1,4 @@
-# HR Portal (Django)
+﻿# HR Portal (Django)
 
 A simple Employee Management System built with Django.
 
@@ -26,7 +26,7 @@ python manage.py runserver
 ## Usage
 - Admin panel: http://127.0.0.1:8000/admin
 - Employee login: http://127.0.0.1:8000/accounts/login/
-  (demo username `emp002`, password `Pass@1234`)
+Employee passwords are generated randomly and saved to credentials.csv (not committed).
 
 ## Roadmap
 Leave approval, dashboard with charts, role-based access, Excel export.
