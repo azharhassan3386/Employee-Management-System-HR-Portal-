@@ -1,9 +1,13 @@
 from datetime import time
+
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from .models import Attendance, Employee
+
+from .forms import LeaveForm
+from .models import Attendance, Employee, LeaveRequest
 
 
 @login_required
@@ -38,3 +42,45 @@ def my_attendance(request):
 
     history = Attendance.objects.filter(employee=emp).order_by("-date")[:10]
     return render(request, "hr/my_attendance.html", {"emp": emp, "record": record, "history": history, "today": today})
+
+
+@login_required
+def my_leaves(request):
+    emp = Employee.objects.filter(user=request.user).first()
+    if emp is None:
+        return render(request, "hr/leaves.html", {"emp": None})
+
+    if request.method == "POST":
+        form = LeaveForm(request.POST, employee=emp)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Leave request bhej di gayi. Manager ke approval ka intezar karein.")
+            return redirect("my_leaves")
+    else:
+        form = LeaveForm(employee=emp)
+
+    leaves = LeaveRequest.objects.filter(employee=emp).order_by("-start_date")
+    return render(request, "hr/leaves.html", {"emp": emp, "form": form, "leaves": leaves})
+
+
+@staff_member_required
+def manage_leaves(request):
+    status = request.GET.get("status", "Pending")
+    leaves = LeaveRequest.objects.select_related("employee", "employee__department").order_by("-start_date")
+    if status in ("Pending", "Approved", "Rejected"):
+        leaves = leaves.filter(status=status)
+    return render(request, "hr/manage_leaves.html", {"leaves": leaves, "status": status})
+
+
+@staff_member_required
+def decide_leave(request, pk):
+    if request.method == "POST":
+        leave = get_object_or_404(LeaveRequest, pk=pk)
+        decision = request.POST.get("decision")
+        if leave.status != "Pending":
+            messages.warning(request, "Ye request pehle hi decide ho chuki hai.")
+        elif decision in ("Approved", "Rejected"):
+            leave.status = decision
+            leave.save()
+            messages.success(request, f"{leave.employee.name} ki leave {decision} ho gayi.")
+    return redirect("manage_leaves")
