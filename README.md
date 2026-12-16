@@ -8,7 +8,7 @@ A simple Employee Management System built with Django.
 - Employee login with Check In / Check Out page
 - Auto "Late" status after 9:15 AM
 - Dummy dataset (60 employees, 1176 attendance records, 40 leave requests)
-
+-All names, phone numbers, emails and salaries in the CSV files are randomly generated fake data.
 ## Setup
 ```bash
 git clone <your-repo-url>
