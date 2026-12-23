@@ -1,4 +1,5 @@
 import csv
+from datetime import date
 from pathlib import Path
 
 from django.conf import settings
@@ -37,8 +38,8 @@ class Command(BaseCommand):
                 defaults=dict(
                     name=r["name"], gender=r["gender"], department_id=int(r["dept_id"]),
                     designation=r["designation"], phone=r["phone"], email=r["email"],
-                    city=r["city"], joining_date=r["joining_date"], salary=r["salary_pkr"],
-                    is_active=(r["status"] == "Active"),
+                    city=r["city"], joining_date=date.fromisoformat(r["joining_date"]),
+                    salary=r["salary_pkr"], is_active=(r["status"] == "Active"),
                 ),
             )
         emps = {e.emp_id: e for e in Employee.objects.all()}
@@ -46,7 +47,7 @@ class Command(BaseCommand):
         n_att = 0
         for r in self.read(folder, "attendance.csv"):
             Attendance.objects.update_or_create(
-                employee=emps[r["emp_id"]], date=r["date"],
+                employee=emps[r["emp_id"]], date=date.fromisoformat(r["date"]),
                 defaults={
                     "status": r["status"],
                     "check_in": r["check_in"] or None,
@@ -57,16 +58,19 @@ class Command(BaseCommand):
 
         n_leave = 0
         for r in self.read(folder, "leave_requests.csv"):
+            # Real dates, not strings: save() computes working days from them.
             lookup = dict(
-                employee=emps[r["emp_id"]], leave_type=r["leave_type"],
-                start_date=r["start_date"], end_date=r["end_date"],
+                employee=emps[r["emp_id"]],
+                leave_type=r["leave_type"],
+                start_date=date.fromisoformat(r["start_date"]),
+                end_date=date.fromisoformat(r["end_date"]),
             )
             leave = LeaveRequest.objects.filter(**lookup).first()
             if leave is None:
                 leave = LeaveRequest(**lookup)
             leave.reason = r["reason"]
             leave.status = r["status"]
-            leave.save()  # working days are computed in save()
+            leave.save()
             n_leave += 1
 
         self.stdout.write(self.style.SUCCESS(
