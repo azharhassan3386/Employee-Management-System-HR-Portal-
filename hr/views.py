@@ -127,7 +127,7 @@ def dashboard(request):
     today = timezone.localdate()
     total = Employee.objects.filter(is_active=True).count()
 
-      todays = Attendance.objects.filter(date=today, employee__is_active=True)
+    todays = Attendance.objects.filter(date=today, employee__is_active=True)
     present = todays.filter(status="Present").count()
     late = todays.filter(status="Late").count()
     checked_in = set(

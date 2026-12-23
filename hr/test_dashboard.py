@@ -1,10 +1,11 @@
-from .models import Attendance, Department, Employee, LeaveRequest
+
+from datetime import date
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Attendance, Department, Employee
+from .models import Attendance, Department, Employee, LeaveRequest
 
 PASSWORD = "pw12345!"
 
@@ -21,18 +22,9 @@ def make_emp(username, emp_id, active=True):
 
 
 class DashboardTests(TestCase):
-       def test_approved_leave_counts_as_on_leave_not_absent(self):
-        e1 = make_emp("emp805", "EMP805")
-        today = timezone.localdate()
-        LeaveRequest.objects.create(
-            employee=e1, leave_type="Sick Leave", start_date=today,
-            end_date=today, reason="x", status="Approved",
-        )
-        User.objects.create_superuser("boss", password=PASSWORD)
-        self.client.login(username="boss", password=PASSWORD)
+    def test_anonymous_is_redirected(self):
         resp = self.client.get("/manage/dashboard/")
-        self.assertEqual(resp.context["on_leave"], 1)
-        self.assertEqual(resp.context["absent"], 0)
+        self.assertEqual(resp.status_code, 302)
 
     def test_normal_employee_gets_403(self):
         make_emp("emp800", "EMP800")
@@ -57,3 +49,16 @@ class DashboardTests(TestCase):
         self.assertEqual(resp.context["present"], 1)
         self.assertEqual(resp.context["late"], 1)
         self.assertEqual(resp.context["absent"], 1)
+
+    def test_approved_leave_counts_as_on_leave_not_absent(self):
+        e1 = make_emp("emp805", "EMP805")
+        today = timezone.localdate()
+        LeaveRequest.objects.create(
+            employee=e1, leave_type="Sick Leave", start_date=today,
+            end_date=today, reason="x", status="Approved",
+        )
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        resp = self.client.get("/manage/dashboard/")
+        self.assertEqual(resp.context["on_leave"], 1)
+        self.assertEqual(resp.context["absent"], 0)
