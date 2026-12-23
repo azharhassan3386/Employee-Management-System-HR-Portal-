@@ -1,21 +1,37 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
-from django.contrib.auth.models import User
-from django.test import TestCase
+from django.contrib.auth.models import Permission, User
+from django.test import Client, TestCase
+from django.utils import timezone
 
-from .models import Attendance, Department, Employee, LeaveRequest
+from .forms import MAX_LEAVE_DAYS
+from .models import Attendance, Department, Employee, LeaveRequest, working_days
+
+PASSWORD = "pw12345!"
 
 
-def make_employee(username, emp_id):
-    user = User.objects.create_user(username, password="pw12345!")
+def monday_after(days_ahead=7):
+    d = timezone.localdate() + timedelta(days=days_ahead)
+    return d + timedelta(days=(7 - d.weekday()) % 7)
+
+
+MON = monday_after()  # a Monday in the future, so tests never go stale
+
+
+def make_employee(username, emp_id, active=True, joining=date(2025, 1, 1)):
+    user = User.objects.create_user(username, password=PASSWORD)
     dept, _ = Department.objects.get_or_create(name="IT", location="Lahore")
     emp = Employee.objects.create(
         emp_id=emp_id, name=f"Test {emp_id}", gender="Male", department=dept,
         designation="Dev", phone="0300-0000000", email=f"{username}@example.com",
-        city="Lahore", joining_date=date(2025, 1, 1), salary=50000, user=user,
+        city="Lahore", joining_date=joining, salary=50000, user=user, is_active=active,
     )
     return user, emp
+
+
+def give_manager_permission(user):
+    user.user_permissions.add(Permission.objects.get(codename="change_leaverequest"))
 
 
 def at(hour, minute):
@@ -25,7 +41,7 @@ def at(hour, minute):
 class AttendanceTests(TestCase):
     def setUp(self):
         self.user, self.emp = make_employee("emp900", "EMP900")
-        self.client.login(username="emp900", password="pw12345!")
+        self.client.login(username="emp900", password=PASSWORD)
 
     def test_login_required(self):
         self.client.logout()
@@ -34,8 +50,8 @@ class AttendanceTests(TestCase):
         self.assertIn("/accounts/login/", resp.url)
 
     def test_unlinked_user_sees_no_employee(self):
-        User.objects.create_user("nolink", password="pw12345!")
-        self.client.login(username="nolink", password="pw12345!")
+        User.objects.create_user("nolink", password=PASSWORD)
+        self.client.login(username="nolink", password=PASSWORD)
         resp = self.client.get("/")
         self.assertIsNone(resp.context["emp"])
 
@@ -72,60 +88,199 @@ class AttendanceTests(TestCase):
             self.client.post("/", {"action": "checkout"})
         with at(18, 0):
             self.client.post("/", {"action": "checkout"})
-        rec = Attendance.objects.get(employee=self.emp)
-        self.assertEqual(rec.check_out.hour, 17)
+        self.assertEqual(Attendance.objects.get(employee=self.emp).check_out.hour, 17)
 
     def test_history_shows_only_own_records(self):
         _, other = make_employee("emp901", "EMP901")
         Attendance.objects.create(employee=other, date=date(2026, 12, 1), status="Present")
         Attendance.objects.create(employee=self.emp, date=date(2026, 12, 2), status="Present")
         resp = self.client.get("/")
-        employees_in_history = {a.employee_id for a in resp.context["history"]}
-        self.assertEqual(employees_in_history, {self.emp.id})
+        self.assertEqual({a.employee_id for a in resp.context["history"]}, {self.emp.id})
+
+    def test_inactive_employee_cannot_check_in(self):
+        # The login is still active here, so the view itself must refuse.
+        Employee.objects.filter(pk=self.emp.pk).update(is_active=False)
+        self.client.post("/", {"action": "checkin"})
+        self.assertEqual(Attendance.objects.filter(employee=self.emp).count(), 0)
+
+    def test_deactivating_employee_deactivates_login(self):
+        self.emp.is_active = False
+        self.emp.save()
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+
+    def test_checkin_blocked_on_approved_leave_day(self):
+        today = timezone.localdate()
+        LeaveRequest.objects.create(
+            employee=self.emp, leave_type="Sick Leave", start_date=today,
+            end_date=today, reason="Fever", status="Approved",
+        )
+        self.client.post("/", {"action": "checkin"})
+        self.assertEqual(Attendance.objects.filter(employee=self.emp).count(), 0)
 
 
 class LeaveTests(TestCase):
     def setUp(self):
         self.user, self.emp = make_employee("emp900", "EMP900")
-        self.client.login(username="emp900", password="pw12345!")
+        self.client.login(username="emp900", password=PASSWORD)
 
-    def apply(self, start, end, leave_type="Sick Leave"):
-        return self.client.post("/leaves/", {
-            "leave_type": leave_type, "start_date": start, "end_date": end, "reason": "Test",
-        })
+    def apply(self, start, end, **extra):
+        data = {
+            "leave_type": "Sick Leave", "start_date": str(start),
+            "end_date": str(end), "reason": "Test",
+        }
+        data.update(extra)
+        return self.client.post("/leaves/", data)
 
-    def test_apply_creates_pending_with_days(self):
-        self.apply("2026-12-20", "2026-12-22")
+    def test_apply_creates_pending_with_working_days(self):
+        self.apply(MON, MON + timedelta(days=2))
         leave = LeaveRequest.objects.get(employee=self.emp)
         self.assertEqual(leave.status, "Pending")
         self.assertEqual(leave.days, 3)
 
+    def test_weekend_is_not_counted(self):
+        self.apply(MON, MON + timedelta(days=6))  # Mon to next Sun
+        self.assertEqual(LeaveRequest.objects.get().days, 5)
+
+    def test_working_days_helper(self):
+        self.assertEqual(working_days(MON, MON + timedelta(days=6)), 5)
+        self.assertEqual(working_days(MON + timedelta(days=5), MON + timedelta(days=6)), 0)
+
     def test_end_before_start_is_rejected(self):
-        self.apply("2026-12-22", "2026-12-20")
+        self.apply(MON + timedelta(days=2), MON)
+        self.assertEqual(LeaveRequest.objects.count(), 0)
+
+    def test_past_date_is_rejected(self):
+        self.apply(timezone.localdate() - timedelta(days=3), timezone.localdate() - timedelta(days=2))
+        self.assertEqual(LeaveRequest.objects.count(), 0)
+
+    def test_before_joining_date_is_rejected(self):
+        Employee.objects.filter(pk=self.emp.pk).update(joining_date=MON + timedelta(days=30))
+        self.apply(MON, MON)
+        self.assertEqual(LeaveRequest.objects.count(), 0)
+
+    def test_too_long_is_rejected(self):
+        self.apply(MON, MON + timedelta(days=MAX_LEAVE_DAYS))  # one day over the limit
+        self.assertEqual(LeaveRequest.objects.count(), 0)
+
+    def test_exactly_max_length_is_allowed(self):
+        self.apply(MON, MON + timedelta(days=MAX_LEAVE_DAYS - 1))
+        self.assertEqual(LeaveRequest.objects.count(), 1)
+
+    def test_weekend_only_is_rejected(self):
+        self.apply(MON + timedelta(days=5), MON + timedelta(days=6))
         self.assertEqual(LeaveRequest.objects.count(), 0)
 
     def test_overlapping_leave_is_rejected(self):
-        self.apply("2026-12-20", "2026-12-22")
-        self.apply("2026-12-21", "2026-12-23")
+        self.apply(MON, MON + timedelta(days=2))
+        self.apply(MON + timedelta(days=1), MON + timedelta(days=3))
         self.assertEqual(LeaveRequest.objects.count(), 1)
 
-    def test_employee_cannot_open_manager_page(self):
+    def test_overlap_check_ignores_other_employees(self):
+        make_employee("emp901", "EMP901")
+        self.apply(MON, MON + timedelta(days=2))
+        other = Client()
+        other.login(username="emp901", password=PASSWORD)
+        other.post("/leaves/", {
+            "leave_type": "Sick Leave", "start_date": str(MON),
+            "end_date": str(MON + timedelta(days=2)), "reason": "Test",
+        })
+        self.assertEqual(LeaveRequest.objects.count(), 2)
+
+    def test_rejected_leave_does_not_block_a_new_request(self):
+        self.apply(MON, MON + timedelta(days=1))
+        LeaveRequest.objects.update(status="Rejected")
+        self.apply(MON, MON + timedelta(days=1))
+        self.assertEqual(LeaveRequest.objects.count(), 2)
+
+    def test_status_sent_in_post_is_ignored(self):
+        self.apply(MON, MON, status="Approved")
+        self.assertEqual(LeaveRequest.objects.get().status, "Pending")
+
+    def test_my_leaves_shows_only_mine(self):
+        _, other = make_employee("emp901", "EMP901")
+        LeaveRequest.objects.create(
+            employee=other, leave_type="Sick Leave", start_date=MON, end_date=MON, reason="x"
+        )
+        self.apply(MON + timedelta(days=7), MON + timedelta(days=7))
+        resp = self.client.get("/leaves/")
+        self.assertEqual({l.employee_id for l in resp.context["leaves"]}, {self.emp.id})
+
+
+class ApprovalTests(TestCase):
+    def setUp(self):
+        self.user, self.emp = make_employee("emp900", "EMP900")
+        self.leave = LeaveRequest.objects.create(
+            employee=self.emp, leave_type="Sick Leave", start_date=MON,
+            end_date=MON + timedelta(days=1), reason="Test",
+        )
+
+    def decide(self, decision, pk=None):
+        return self.client.post(f"/manage/leaves/{pk or self.leave.pk}/decide/", {"decision": decision})
+
+    def status(self):
+        self.leave.refresh_from_db()
+        return self.leave.status
+
+    def test_anonymous_is_redirected_to_login(self):
         resp = self.client.get("/manage/leaves/")
         self.assertEqual(resp.status_code, 302)
 
-    def test_employee_cannot_approve(self):
-        self.apply("2026-12-20", "2026-12-21")
-        leave = LeaveRequest.objects.get()
-        self.client.post(f"/manage/leaves/{leave.pk}/decide/", {"decision": "Approved"})
-        leave.refresh_from_db()
-        self.assertEqual(leave.status, "Pending")
+    def test_employee_cannot_open_manager_page(self):
+        self.client.login(username="emp900", password=PASSWORD)
+        self.assertEqual(self.client.get("/manage/leaves/").status_code, 403)
 
-    def test_manager_can_approve_but_not_change_again(self):
-        self.apply("2026-12-20", "2026-12-21")
-        leave = LeaveRequest.objects.get()
-        User.objects.create_user("boss", password="pw12345!", is_staff=True)
-        self.client.login(username="boss", password="pw12345!")
-        self.client.post(f"/manage/leaves/{leave.pk}/decide/", {"decision": "Approved"})
-        self.client.post(f"/manage/leaves/{leave.pk}/decide/", {"decision": "Rejected"})
-        leave.refresh_from_db()
-        self.assertEqual(leave.status, "Approved")
+    def test_employee_cannot_approve(self):
+        self.client.login(username="emp900", password=PASSWORD)
+        self.assertEqual(self.decide("Approved").status_code, 403)
+        self.assertEqual(self.status(), "Pending")
+
+    def test_staff_without_permission_cannot_approve(self):
+        User.objects.create_user("clerk", password=PASSWORD, is_staff=True)
+        self.client.login(username="clerk", password=PASSWORD)
+        self.assertEqual(self.decide("Approved").status_code, 403)
+        self.assertEqual(self.status(), "Pending")
+
+    def test_user_with_permission_can_approve(self):
+        mgr = User.objects.create_user("mgr", password=PASSWORD)
+        give_manager_permission(mgr)
+        self.client.login(username="mgr", password=PASSWORD)
+        self.decide("Approved")
+        self.assertEqual(self.status(), "Approved")
+
+    def test_cannot_approve_own_leave(self):
+        give_manager_permission(self.user)
+        self.client.login(username="emp900", password=PASSWORD)
+        self.decide("Approved")
+        self.assertEqual(self.status(), "Pending")
+
+    def test_decided_leave_cannot_be_changed(self):
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        self.decide("Approved")
+        self.decide("Rejected")
+        self.assertEqual(self.status(), "Approved")
+
+    def test_unknown_decision_is_ignored(self):
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        self.decide("Whatever")
+        self.assertEqual(self.status(), "Pending")
+
+    def test_get_on_decide_url_is_not_allowed(self):
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        resp = self.client.get(f"/manage/leaves/{self.leave.pk}/decide/")
+        self.assertEqual(resp.status_code, 405)
+
+    def test_status_filter_is_applied(self):
+        LeaveRequest.objects.create(
+            employee=self.emp, leave_type="Casual Leave", start_date=MON + timedelta(days=14),
+            end_date=MON + timedelta(days=14), reason="x", status="Approved",
+        )
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
+        approved = self.client.get("/manage/leaves/?status=Approved")
+        self.assertEqual({l.status for l in approved.context["leaves"]}, {"Approved"})
+        pending = self.client.get("/manage/leaves/")
+        self.assertEqual({l.status for l in pending.context["leaves"]}, {"Pending"})

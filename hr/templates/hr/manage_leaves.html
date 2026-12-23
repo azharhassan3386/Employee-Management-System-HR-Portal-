@@ -5,7 +5,10 @@
 <div class="container py-4" style="max-width:980px">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="m-0">Leave Approvals</h4>
-    <a href="{% url 'admin:index' %}" class="btn btn-outline-secondary btn-sm">Admin panel</a>
+    <div class="d-flex gap-2">
+  <a href="{% url 'dashboard' %}" class="btn btn-outline-primary btn-sm">Dashboard</a>
+  <a href="{% url 'admin:index' %}" class="btn btn-outline-secondary btn-sm">Admin panel</a>
+</div>
   </div>
 
   {% for m in messages %}<div class="alert alert-{{ m.tags }}">{{ m }}</div>{% endfor %}

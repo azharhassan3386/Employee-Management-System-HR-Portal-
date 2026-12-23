@@ -1,17 +1,13 @@
 from django import forms
 from django.core.exceptions import ValidationError
-from .models import LeaveRequest
+from django.utils import timezone
 
-LEAVE_TYPES = [
-    ("Sick Leave", "Sick Leave"),
-    ("Casual Leave", "Casual Leave"),
-    ("Annual Leave", "Annual Leave"),
-]
+from .models import LeaveRequest, working_days
+
+MAX_LEAVE_DAYS = 30  # calendar days per request
 
 
 class LeaveForm(forms.ModelForm):
-    leave_type = forms.ChoiceField(choices=LEAVE_TYPES)
-
     class Meta:
         model = LeaveRequest
         fields = ["leave_type", "start_date", "end_date", "reason"]
@@ -30,24 +26,32 @@ class LeaveForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         start, end = data.get("start_date"), data.get("end_date")
-        if start and end:
-            if end < start:
-                raise ValidationError("End date, start date se pehle nahi ho sakti.")
-            clash = LeaveRequest.objects.filter(
-                employee=self.employee,
-                status__in=["Pending", "Approved"],
-                start_date__lte=end,
-                end_date__gte=start,
-            ).exists()
-            if clash:
-                raise ValidationError("Is muddat mein pehle se leave request maujood hai.")
+        if not start or not end or end < start:
+            return data  # the model's clean() reports end < start
+
+        if start < timezone.localdate():
+            raise ValidationError("Guzri hui date ki leave nahi ho sakti.")
+        if start < self.employee.joining_date:
+            raise ValidationError("Leave joining date se pehle shuru nahi ho sakti.")
+        if (end - start).days + 1 > MAX_LEAVE_DAYS:
+            raise ValidationError(f"Ek request mein {MAX_LEAVE_DAYS} din se zyada leave nahi mil sakti.")
+        if working_days(start, end) == 0:
+            raise ValidationError("In dino mein koi working day (Mon-Fri) nahi hai.")
+
+        clash = LeaveRequest.objects.filter(
+            employee=self.employee,
+            status__in=[LeaveRequest.Status.PENDING, LeaveRequest.Status.APPROVED],
+            start_date__lte=end,
+            end_date__gte=start,
+        ).exists()
+        if clash:
+            raise ValidationError("Is muddat mein pehle se leave request maujood hai.")
         return data
 
     def save(self, commit=True):
         leave = super().save(commit=False)
         leave.employee = self.employee
-        leave.days = (leave.end_date - leave.start_date).days + 1
-        leave.status = "Pending"
+        leave.status = LeaveRequest.Status.PENDING
         if commit:
             leave.save()
         return leave
