@@ -40,7 +40,6 @@ python manage.py runserver
 Employee passwords are generated randomly and saved to credentials.csv (not committed).
 
 ## Roadmap
-Leave approval, dashboard with charts, role-based access, Excel export.
-
+Yearly leave allowance, Excel export.
 ## Note
 All data is dummy and for demo purposes only.

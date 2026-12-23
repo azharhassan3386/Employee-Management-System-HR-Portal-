@@ -127,11 +127,21 @@ def dashboard(request):
     today = timezone.localdate()
     total = Employee.objects.filter(is_active=True).count()
 
-    todays = Attendance.objects.filter(date=today, employee__is_active=True)
-    counts = {r["status"]: r["n"] for r in todays.values("status").annotate(n=Count("id"))}
-    present = counts.get("Present", 0)
-    late = counts.get("Late", 0)
-    on_leave = counts.get("Leave", 0)
+      todays = Attendance.objects.filter(date=today, employee__is_active=True)
+    present = todays.filter(status="Present").count()
+    late = todays.filter(status="Late").count()
+    checked_in = set(
+        todays.filter(status__in=["Present", "Late"]).values_list("employee_id", flat=True)
+    )
+    # On leave = a "Leave" attendance row OR an approved leave covering today.
+    leave_ids = set(todays.filter(status="Leave").values_list("employee_id", flat=True))
+    leave_ids |= set(
+        LeaveRequest.objects.filter(
+            status="Approved", start_date__lte=today, end_date__gte=today,
+            employee__is_active=True,
+        ).values_list("employee_id", flat=True)
+    )
+    on_leave = len(leave_ids - checked_in)
     absent = max(total - present - late - on_leave, 0)
 
     depts = Department.objects.annotate(
