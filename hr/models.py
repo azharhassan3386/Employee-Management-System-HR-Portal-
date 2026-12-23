@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Sum
 
 
 def working_days(start, end):
@@ -87,8 +88,40 @@ class LeaveRequest(models.Model):
 
     def clean(self):
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError("End date start date se pehle nahi ho sakti.")
+            raise ValidationError("End date cannot be before the start date.")
 
     def save(self, *args, **kwargs):
         self.days = working_days(self.start_date, self.end_date)
         super().save(*args, **kwargs)
+
+
+# Yearly allowance per leave type, in working days.
+LEAVE_ALLOWANCE = {
+    "Sick Leave": 10,
+    "Casual Leave": 10,
+    "Annual Leave": 14,
+}
+
+
+def leave_days_used(employee, leave_type, year):
+    """Working days already taken or waiting for approval in the given year."""
+    total = LeaveRequest.objects.filter(
+        employee=employee,
+        leave_type=leave_type,
+        status__in=[LeaveRequest.Status.PENDING, LeaveRequest.Status.APPROVED],
+        start_date__year=year,
+    ).aggregate(total=Sum("days"))["total"]
+    return total or 0
+
+
+def leave_balances(employee, year):
+    balances = []
+    for leave_type, allowance in LEAVE_ALLOWANCE.items():
+        used = leave_days_used(employee, leave_type, year)
+        balances.append({
+            "type": leave_type,
+            "allowance": allowance,
+            "used": used,
+            "left": max(allowance - used, 0),
+        })
+    return balances

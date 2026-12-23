@@ -2,13 +2,14 @@ from datetime import time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import LeaveForm
-from .models import Attendance, Department, Employee, LeaveRequest
+from .models import Attendance, Department, Employee, LeaveRequest, leave_balances
 
 LATE_AFTER = time(9, 15)
 
@@ -32,7 +33,9 @@ def my_attendance(request):
         return render(request, "hr/my_attendance.html", {"emp": None})
 
     today = timezone.localdate()
-    now = timezone.localtime().time().replace(microsecond=0)
+    now_dt = timezone.localtime()
+    now = now_dt.time().replace(microsecond=0)
+    is_weekend = now_dt.weekday() >= 5
     record = Attendance.objects.filter(employee=emp, date=today).first()
 
     if request.method == "POST":
@@ -41,10 +44,12 @@ def my_attendance(request):
             on_leave = LeaveRequest.objects.filter(
                 employee=emp, status="Approved", start_date__lte=today, end_date__gte=today
             ).exists()
-            if record:
-                messages.warning(request, "Aap aaj check-in kar chuke hain.")
+            if is_weekend:
+                messages.warning(request, "Check-in is not available on weekends.")
+            elif record:
+                messages.warning(request, "You have already checked in today.")
             elif on_leave:
-                messages.warning(request, "Aaj aapki approved leave hai, check-in nahi ho sakta.")
+                messages.warning(request, "You are on approved leave today, so you cannot check in.")
             else:
                 status = "Late" if now > LATE_AFTER else "Present"
                 # get_or_create is safe against a double click / two tabs.
@@ -52,25 +57,31 @@ def my_attendance(request):
                     employee=emp, date=today, defaults={"status": status, "check_in": now}
                 )
                 if created:
-                    messages.success(request, f"Check-in ho gaya ({now}) - {status}")
+                    messages.success(request, f"Check-in recorded ({now}) - {status}")
                 else:
-                    messages.warning(request, "Aap aaj check-in kar chuke hain.")
+                    messages.warning(request, "You have already checked in today.")
         elif action == "checkout":
             if not record:
-                messages.warning(request, "Pehle check-in karein.")
+                messages.warning(request, "Please check in first.")
             elif record.check_out:
-                messages.warning(request, "Aap aaj check-out kar chuke hain.")
+                messages.warning(request, "You have already checked out today.")
             else:
                 record.check_out = now
                 record.save()
-                messages.success(request, f"Check-out ho gaya ({now})")
+                messages.success(request, f"Check-out recorded ({now})")
         return redirect("my_attendance")
 
     history = Attendance.objects.filter(employee=emp).order_by("-date")[:10]
     return render(
         request,
         "hr/my_attendance.html",
-        {"emp": emp, "record": record, "history": history, "today": today},
+        {
+            "emp": emp,
+            "record": record,
+            "history": history,
+            "today": today,
+            "is_weekend": is_weekend,
+        },
     )
 
 
@@ -84,13 +95,24 @@ def my_leaves(request):
         form = LeaveForm(request.POST, employee=emp)
         if form.is_valid():
             form.save()
-            messages.success(request, "Leave request bhej di gayi. Manager ke approval ka intezar karein.")
+            messages.success(request, "Leave request submitted. Waiting for manager approval.")
             return redirect("my_leaves")
     else:
         form = LeaveForm(employee=emp)
 
+    year = timezone.localdate().year
     leaves = LeaveRequest.objects.filter(employee=emp).order_by("-start_date")
-    return render(request, "hr/leaves.html", {"emp": emp, "form": form, "leaves": leaves})
+    return render(
+        request,
+        "hr/leaves.html",
+        {
+            "emp": emp,
+            "form": form,
+            "leaves": leaves,
+            "balances": leave_balances(emp, year),
+            "year": year,
+        },
+    )
 
 
 @manager_required
@@ -98,10 +120,15 @@ def manage_leaves(request):
     status = request.GET.get("status", "Pending")
     leaves = LeaveRequest.objects.select_related(
         "employee", "employee__department"
-    ).order_by("-start_date")
+    ).order_by("-start_date", "-id")
     if status in ("Pending", "Approved", "Rejected"):
         leaves = leaves.filter(status=status)
-    return render(request, "hr/manage_leaves.html", {"leaves": leaves, "status": status})
+    page_obj = Paginator(leaves, 20).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "hr/manage_leaves.html",
+        {"leaves": page_obj, "page_obj": page_obj, "status": status, "today": timezone.localdate()},
+    )
 
 
 @manager_required
@@ -110,15 +137,15 @@ def decide_leave(request, pk):
     leave = get_object_or_404(LeaveRequest.objects.select_related("employee"), pk=pk)
     decision = request.POST.get("decision")
     if leave.employee.user_id == request.user.id:
-        messages.warning(request, "Aap apni hi leave approve ya reject nahi kar sakte.")
+        messages.warning(request, "You cannot approve or reject your own leave.")
     elif leave.status != "Pending":
-        messages.warning(request, "Ye request pehle hi decide ho chuki hai.")
+        messages.warning(request, "This request has already been decided.")
     elif decision in ("Approved", "Rejected"):
         leave.status = decision
         leave.save()
-        messages.success(request, f"{leave.employee.name} ki leave {decision} ho gayi.")
+        messages.success(request, f"{leave.employee.name}'s leave was {decision.lower()}.")
     else:
-        messages.warning(request, "Ghalat decision.")
+        messages.warning(request, "Invalid decision.")
     return redirect("manage_leaves")
 
 

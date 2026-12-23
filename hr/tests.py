@@ -6,14 +6,24 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from .forms import MAX_LEAVE_DAYS
-from .models import Attendance, Department, Employee, LeaveRequest, working_days
+from .models import (
+    LEAVE_ALLOWANCE,
+    Attendance,
+    Department,
+    Employee,
+    LeaveRequest,
+    working_days,
+)
 
 PASSWORD = "pw12345!"
 
 
 def monday_after(days_ahead=7):
     d = timezone.localdate() + timedelta(days=days_ahead)
-    return d + timedelta(days=(7 - d.weekday()) % 7)
+    mon = d + timedelta(days=(7 - d.weekday()) % 7)
+    while mon.year != (mon + timedelta(days=6)).year:  # keep Mon-Sun inside one year
+        mon += timedelta(days=7)
+    return mon
 
 
 MON = monday_after()  # a Monday in the future, so tests never go stale
@@ -35,6 +45,7 @@ def give_manager_permission(user):
 
 
 def at(hour, minute):
+    """Pretend it is a Thursday at the given time."""
     return patch("hr.views.timezone.localtime", return_value=datetime(2026, 12, 17, hour, minute))
 
 
@@ -118,6 +129,12 @@ class AttendanceTests(TestCase):
         self.client.post("/", {"action": "checkin"})
         self.assertEqual(Attendance.objects.filter(employee=self.emp).count(), 0)
 
+    def test_weekend_checkin_is_blocked(self):
+        saturday = datetime(2026, 12, 19, 10, 0)
+        with patch("hr.views.timezone.localtime", return_value=saturday):
+            self.client.post("/", {"action": "checkin"})
+        self.assertEqual(Attendance.objects.filter(employee=self.emp).count(), 0)
+
 
 class LeaveTests(TestCase):
     def setUp(self):
@@ -164,7 +181,8 @@ class LeaveTests(TestCase):
         self.assertEqual(LeaveRequest.objects.count(), 0)
 
     def test_exactly_max_length_is_allowed(self):
-        self.apply(MON, MON + timedelta(days=MAX_LEAVE_DAYS - 1))
+        with patch.dict(LEAVE_ALLOWANCE, {"Sick Leave": 100}):
+            self.apply(MON, MON + timedelta(days=MAX_LEAVE_DAYS - 1))
         self.assertEqual(LeaveRequest.objects.count(), 1)
 
     def test_weekend_only_is_rejected(self):
@@ -206,6 +224,40 @@ class LeaveTests(TestCase):
         resp = self.client.get("/leaves/")
         self.assertEqual({l.employee_id for l in resp.context["leaves"]}, {self.emp.id})
 
+    # --- yearly allowance ---
+
+    def test_allowance_blocks_requests_over_the_limit(self):
+        with patch.dict(LEAVE_ALLOWANCE, {"Sick Leave": 3}):
+            self.apply(MON, MON + timedelta(days=1))                       # 2 days, ok
+            self.apply(MON + timedelta(days=3), MON + timedelta(days=4))   # 2 more = 4 > 3
+        self.assertEqual(LeaveRequest.objects.count(), 1)
+
+    def test_allowance_counts_pending_and_approved_but_not_rejected(self):
+        with patch.dict(LEAVE_ALLOWANCE, {"Sick Leave": 2}):
+            self.apply(MON, MON + timedelta(days=1))
+            LeaveRequest.objects.update(status="Rejected")  # rejected days are free again
+            self.apply(MON + timedelta(days=3), MON + timedelta(days=4))
+        self.assertEqual(LeaveRequest.objects.count(), 2)
+
+    def test_allowance_is_per_leave_type(self):
+        with patch.dict(LEAVE_ALLOWANCE, {"Sick Leave": 2, "Casual Leave": 2}):
+            self.apply(MON, MON + timedelta(days=1))
+            self.apply(MON + timedelta(days=3), MON + timedelta(days=4), leave_type="Casual Leave")
+        self.assertEqual(LeaveRequest.objects.count(), 2)
+
+    def test_balances_are_shown(self):
+        year = timezone.localdate().year
+        jan1 = date(year, 1, 1)
+        monday = jan1 + timedelta(days=(7 - jan1.weekday()) % 7)
+        LeaveRequest.objects.create(
+            employee=self.emp, leave_type="Sick Leave", start_date=monday,
+            end_date=monday + timedelta(days=1), reason="x", status="Approved",
+        )
+        resp = self.client.get("/leaves/")
+        sick = next(b for b in resp.context["balances"] if b["type"] == "Sick Leave")
+        self.assertEqual(sick["used"], 2)
+        self.assertEqual(sick["left"], LEAVE_ALLOWANCE["Sick Leave"] - 2)
+
 
 class ApprovalTests(TestCase):
     def setUp(self):
@@ -221,6 +273,10 @@ class ApprovalTests(TestCase):
     def status(self):
         self.leave.refresh_from_db()
         return self.leave.status
+
+    def login_boss(self):
+        User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.login(username="boss", password=PASSWORD)
 
     def test_anonymous_is_redirected_to_login(self):
         resp = self.client.get("/manage/leaves/")
@@ -255,21 +311,18 @@ class ApprovalTests(TestCase):
         self.assertEqual(self.status(), "Pending")
 
     def test_decided_leave_cannot_be_changed(self):
-        User.objects.create_superuser("boss", password=PASSWORD)
-        self.client.login(username="boss", password=PASSWORD)
+        self.login_boss()
         self.decide("Approved")
         self.decide("Rejected")
         self.assertEqual(self.status(), "Approved")
 
     def test_unknown_decision_is_ignored(self):
-        User.objects.create_superuser("boss", password=PASSWORD)
-        self.client.login(username="boss", password=PASSWORD)
+        self.login_boss()
         self.decide("Whatever")
         self.assertEqual(self.status(), "Pending")
 
     def test_get_on_decide_url_is_not_allowed(self):
-        User.objects.create_superuser("boss", password=PASSWORD)
-        self.client.login(username="boss", password=PASSWORD)
+        self.login_boss()
         resp = self.client.get(f"/manage/leaves/{self.leave.pk}/decide/")
         self.assertEqual(resp.status_code, 405)
 
@@ -278,9 +331,29 @@ class ApprovalTests(TestCase):
             employee=self.emp, leave_type="Casual Leave", start_date=MON + timedelta(days=14),
             end_date=MON + timedelta(days=14), reason="x", status="Approved",
         )
-        User.objects.create_superuser("boss", password=PASSWORD)
-        self.client.login(username="boss", password=PASSWORD)
+        self.login_boss()
         approved = self.client.get("/manage/leaves/?status=Approved")
         self.assertEqual({l.status for l in approved.context["leaves"]}, {"Approved"})
         pending = self.client.get("/manage/leaves/")
         self.assertEqual({l.status for l in pending.context["leaves"]}, {"Pending"})
+
+    def test_approval_list_is_paginated(self):
+        for i in range(25):
+            day = MON + timedelta(days=40 + i)
+            LeaveRequest.objects.create(
+                employee=self.emp, leave_type="Casual Leave",
+                start_date=day, end_date=day, reason="x",
+            )
+        self.login_boss()  # 25 new + 1 from setUp = 26 pending
+        self.assertEqual(len(self.client.get("/manage/leaves/").context["leaves"]), 20)
+        self.assertEqual(len(self.client.get("/manage/leaves/?page=2").context["leaves"]), 6)
+
+    def test_overdue_pending_leave_is_flagged(self):
+        past = timezone.localdate() - timedelta(days=5)
+        LeaveRequest.objects.create(
+            employee=self.emp, leave_type="Casual Leave", start_date=past,
+            end_date=past, reason="old",
+        )
+        self.login_boss()
+        resp = self.client.get("/manage/leaves/")
+        self.assertContains(resp, "Overdue")
